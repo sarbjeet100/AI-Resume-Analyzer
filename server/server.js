@@ -1,6 +1,7 @@
 import path from "path";
 import { fileURLToPath } from "url";
 import dotenv from "dotenv";
+import mongoose from "mongoose";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,8 +24,14 @@ const startServer = async () => {
 `);
   });
 
-  // Connect MongoDB without blocking port binding on startup
+  // Connect MongoDB and retry periodically if disconnected
   await connectDB();
+
+  setInterval(() => {
+    if (mongoose.connection.readyState === 0) {
+      connectDB();
+    }
+  }, 15000).unref();
 };
 
 startServer();

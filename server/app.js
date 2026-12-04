@@ -5,6 +5,7 @@ import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 
+import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import resumeRoutes from "./routes/resumeRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
@@ -112,7 +113,10 @@ app.get("/", (req, res) => {
 // Health Check
 // ==========================================
 
-app.get("/health", (req, res) => {
+app.get("/health", async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
   const dbConnected = mongoose.connection.readyState === 1;
   res.status(dbConnected ? 200 : 503).json({
     success: dbConnected,
@@ -126,7 +130,10 @@ app.get("/health", (req, res) => {
 // Database Readiness Check for API Routes
 // ==========================================
 
-app.use("/api", (req, res, next) => {
+app.use("/api", async (req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
   if (mongoose.connection.readyState !== 1) {
     return res.status(503).json({
       success: false,

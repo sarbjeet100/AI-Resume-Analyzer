@@ -1,38 +1,53 @@
 import mongoose from "mongoose";
 
+let pendingConnection = null;
+
 const connectDB = async () => {
-  try {
-    if (!process.env.MONGO_URI) {
-      throw new Error("MONGO_URI is not defined in environment variables.");
-    }
+  if (mongoose.connection.readyState === 1) {
+    return true;
+  }
 
-    mongoose.set("strictQuery", true);
+  if (pendingConnection) {
+    return pendingConnection;
+  }
 
-    const connection = await mongoose.connect(
-      process.env.MONGO_URI,
-      {
-        serverSelectionTimeoutMS: 10000,
+  pendingConnection = (async () => {
+    try {
+      if (!process.env.MONGO_URI) {
+        throw new Error("MONGO_URI is not defined in environment variables.");
       }
-    );
 
-    console.log(`
+      mongoose.set("strictQuery", true);
+
+      const connection = await mongoose.connect(
+        process.env.MONGO_URI,
+        {
+          serverSelectionTimeoutMS: 5000,
+        }
+      );
+
+      console.log(`
 =================================================
 ✅ MongoDB Connected Successfully
 📦 Database : ${connection.connection.name}
 🌐 Host     : ${connection.connection.host}
 =================================================
 `);
-    return true;
-  } catch (error) {
-    console.error(`
+      return true;
+    } catch (error) {
+      console.error(`
 =================================================
 ❌ MongoDB Connection Failed
 ${error.message}
 =================================================
 `);
+      return false;
+    } finally {
+      pendingConnection = null;
+    }
+  })();
 
-    return false;
-  }
+  return pendingConnection;
 };
 
 export default connectDB;
