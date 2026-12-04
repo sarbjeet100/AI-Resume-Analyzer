@@ -21,6 +21,7 @@ import {
 } from "@mui/icons-material";
 
 import { useAuth } from "../../context/AuthContext";
+import { getApiErrorMessage } from "../../services/api";
 
 import styles from "./Register.module.css";
 
@@ -91,10 +92,7 @@ const Register = () => {
         replace: true,
       });
     } catch (err) {
-      alert(
-        err.response?.data?.message ||
-          "Registration failed."
-      );
+      alert(getApiErrorMessage(err, "Registration failed."));
     } finally {
       setLoading(false);
     }

@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
+import mongoose from "mongoose";
 
 import authRoutes from "./routes/authRoutes.js";
 import resumeRoutes from "./routes/resumeRoutes.js";
@@ -24,7 +25,8 @@ app.use(
 
 const allowedOrigins = [
   "http://localhost:5173",
-  "https://airesumeanalyzer-beryl.vercel.app"
+  "http://127.0.0.1:5173",
+  "https://airesumeanalyzer-beryl.vercel.app",
 ];
 
 app.use(
@@ -33,13 +35,19 @@ app.use(
       // Allow requests with no origin (like mobile apps or curl)
       if (!origin) return callback(null, true);
 
-      const clientUrl = process.env.CLIENT_URL;
       const origins = [...allowedOrigins];
-      if (clientUrl) {
-        origins.push(clientUrl.replace(/\/$/, "")); // remove trailing slash if any
+      if (process.env.CLIENT_URL) {
+        process.env.CLIENT_URL.split(",").forEach((u) => {
+          const trimmed = u.trim().replace(/\/$/, "");
+          if (trimmed) origins.push(trimmed);
+        });
       }
 
-      if (origins.includes(origin)) {
+      const isVercelPreview = /^https:\/\/airesumeanalyzer.*\.vercel\.app$/.test(
+        origin
+      );
+
+      if (origins.includes(origin) || isVercelPreview) {
         callback(null, true);
       } else {
         callback(new Error("Not allowed by CORS"));
@@ -67,10 +75,6 @@ app.use(
     limit: "20mb",
   })
 );
-app.use(
-  "/api/job-recommendation",
-  jobRecommendationRoutes
-);
 
 app.use(cookieParser());
 
@@ -96,6 +100,10 @@ app.get("/", (req, res) => {
       process.env.NODE_ENV ||
       "development",
     status: "Running",
+    database:
+      mongoose.connection.readyState === 1
+        ? "Connected"
+        : "Disconnected",
     timestamp: new Date(),
   });
 });
@@ -105,11 +113,28 @@ app.get("/", (req, res) => {
 // ==========================================
 
 app.get("/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    status: "Healthy",
+  const dbConnected = mongoose.connection.readyState === 1;
+  res.status(dbConnected ? 200 : 503).json({
+    success: dbConnected,
+    status: dbConnected ? "Healthy" : "Degraded",
+    database: dbConnected ? "Connected" : "Disconnected",
     uptime: process.uptime(),
   });
+});
+
+// ==========================================
+// Database Readiness Check for API Routes
+// ==========================================
+
+app.use("/api", (req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      message:
+        "Database connection unavailable. Please try again later.",
+    });
+  }
+  next();
 });
 
 // ==========================================
@@ -123,6 +148,11 @@ app.use("/api/resume", resumeRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 
 app.use("/api/job", jobRoutes);
+
+app.use(
+  "/api/job-recommendation",
+  jobRecommendationRoutes
+);
 
 // ==========================================
 // 404

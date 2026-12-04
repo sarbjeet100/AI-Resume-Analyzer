@@ -20,6 +20,7 @@ import {
 } from "@mui/icons-material";
 
 import { useAuth } from "../../context/AuthContext";
+import { getApiErrorMessage } from "../../services/api";
 
 import styles from "./Login.module.css";
 
@@ -66,10 +67,7 @@ const Login = () => {
         replace: true,
       });
     } catch (err) {
-      alert(
-        err.response?.data?.message ||
-          "Login failed."
-      );
+      alert(getApiErrorMessage(err, "Login failed."));
     } finally {
       setLoading(false);
     }

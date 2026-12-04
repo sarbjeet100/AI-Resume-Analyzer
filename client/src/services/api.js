@@ -15,7 +15,7 @@ const API = axios.create({
     "Content-Type": "application/json",
   },
 
-  timeout: 30000,
+  timeout: 60000,
 
   withCredentials: true,
 });
@@ -80,5 +80,24 @@ API.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/**
+ * Extract a user-facing error message from an Axios error.
+ */
+export const getApiErrorMessage = (err, fallback) => {
+  if (err?.response?.data?.message) {
+    return err.response.data.message;
+  }
+  if (err?.response?.data?.errors?.[0]?.msg) {
+    return err.response.data.errors[0].msg;
+  }
+  if (err?.code === "ECONNABORTED") {
+    return "Request timed out. The server may be waking up or unreachable—please try again.";
+  }
+  if (!err?.response) {
+    return "Cannot reach the server. Please check that the backend is online.";
+  }
+  return err?.message || fallback;
+};
 
 export default API;
